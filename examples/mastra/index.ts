@@ -7,7 +7,7 @@
 
   Nothing here reads a secret from anywhere but the environment.
 */
-import { Agent } from "@mastra/core/agent";
+import { Agent, type ToolsInput } from "@mastra/core/agent";
 import { diffbotTools } from "@diffbot/ai-sdk";
 
 const DEFAULT_QUESTION = "What has Diffbot announced recently, and where was it reported?";
@@ -33,7 +33,13 @@ const researcher = new Agent({
     "Answer concisely and list every URL you relied on.",
   ].join(" "),
   model,
-  tools: diffbotTools({ apiKey, only: ["diffbot_web_search", "diffbot_extract"] }),
+  /* Type-only assertion: Mastra's `ToolsInput` is declared against AI SDK v5
+     tool types, so AI SDK v6/v7 tools need it under strict TypeScript. At
+     runtime Mastra takes these tools as-is. */
+  tools: diffbotTools({
+    apiKey,
+    only: ["diffbot_web_search", "diffbot_extract"],
+  }) as ToolsInput,
 });
 
 const result = await researcher.generate(question, { maxSteps: 8 });

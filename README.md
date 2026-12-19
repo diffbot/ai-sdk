@@ -661,7 +661,7 @@ This installs the latest release of each package. `ai` and `zod` are peers of `@
 [Install](#install) for the supported ranges.
 
 ```typescript
-import { Agent } from "@mastra/core/agent";
+import { Agent, type ToolsInput } from "@mastra/core/agent";
 import { diffbotTools } from "@diffbot/ai-sdk";
 
 export const researcher = new Agent({
@@ -670,7 +670,7 @@ export const researcher = new Agent({
   instructions:
     "Answer with diffbot_web_search, then read the best sources with diffbot_extract. Cite every URL you used.",
   model: "openai/gpt-5-mini",
-  tools: diffbotTools({ only: ["diffbot_web_search", "diffbot_extract"] }),
+  tools: diffbotTools({ only: ["diffbot_web_search", "diffbot_extract"] }) as ToolsInput,
 });
 
 const result = await researcher.generate("What does Diffbot sell?", { maxSteps: 5 });
@@ -678,12 +678,14 @@ console.log(result.text);
 ```
 
 `model` is a Mastra model-router string (here it reads `OPENAI_API_KEY`). `DIFFBOT_API_TOKEN` is
-read when a tool runs, or you can pass `apiKey`.
+read when a tool runs, or you can pass `apiKey`. The `as ToolsInput` is a type-only assertion:
+Mastra's `ToolsInput` type is declared against AI SDK v5 tool types, so AI SDK v6/v7 tools need it
+under strict TypeScript. At runtime Mastra uses the tools as-is.
 
 Individual factories work too:
 
 ```typescript
-import { Agent } from "@mastra/core/agent";
+import { Agent, type ToolsInput } from "@mastra/core/agent";
 import { diffbotExtract, diffbotWebSearch } from "@diffbot/ai-sdk";
 
 export const researcher = new Agent({
@@ -691,7 +693,7 @@ export const researcher = new Agent({
   name: "Diffbot researcher",
   instructions: "Search, read, and cite.",
   model: "openai/gpt-5-mini",
-  tools: { webSearch: diffbotWebSearch(), extract: diffbotExtract() },
+  tools: { webSearch: diffbotWebSearch(), extract: diffbotExtract() } as ToolsInput,
 });
 ```
 

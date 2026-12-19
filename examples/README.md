@@ -1,10 +1,10 @@
 # `@diffbot/ai-sdk` examples
 
-Four programs, each runnable from a checkout of this repo, except `mastra`: it has its own
-`package.json`, `.env.example`, and Node 22.13+ floor, and is installed and run from its own
-directory (see its README). They import `@diffbot/ai-sdk`, which
+Four programs. Three run from a checkout of this repo: they import `@diffbot/ai-sdk`, which
 resolves to `dist/` at runtime, so build once before `node` or Wrangler. `pnpm typecheck:examples`
-checks them against `src/` and does not need a token or a build.
+checks them against `src/` and does not need a token or a build. The fourth, `mastra`, is
+self-contained: its own `package.json`, `.env.example`, and Node 22.13+ floor, installed and run
+from its own directory (see [its README](./mastra/README.md)).
 
 ```bash
 pnpm install
