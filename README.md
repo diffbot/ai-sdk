@@ -645,6 +645,97 @@ export default {
 [`examples/worker`](./examples/worker) is this pattern as a Wrangler project: `GET /search` and
 `POST /ask`.
 
+## Use with Mastra
+
+Mastra agents accept AI SDK `tool()` objects directly, so `diffbotTools()` or the individual
+factories go straight into `new Agent({ tools })` with no adapter. Auth works as elsewhere: it is
+resolved when a tool runs (`client`, then `apiKey`, then `DIFFBOT_API_TOKEN`). Mastra requires
+Node.js 22.13 or newer.
+
+```bash
+pnpm add @diffbot/ai-sdk @mastra/core ai zod
+# or: npm install @diffbot/ai-sdk @mastra/core ai zod
+```
+
+This installs the latest release of each package. `ai` and `zod` are peers of `@diffbot/ai-sdk`; see
+[Install](#install) for the supported ranges.
+
+```typescript
+import { Agent } from "@mastra/core/agent";
+import { diffbotTools } from "@diffbot/ai-sdk";
+
+export const researcher = new Agent({
+  id: "diffbot-researcher",
+  name: "Diffbot researcher",
+  instructions:
+    "Answer with diffbot_web_search, then read the best sources with diffbot_extract. Cite every URL you used.",
+  model: "openai/gpt-5-mini",
+  tools: diffbotTools({ only: ["diffbot_web_search", "diffbot_extract"] }),
+});
+
+const result = await researcher.generate("What does Diffbot sell?", { maxSteps: 5 });
+console.log(result.text);
+```
+
+`model` is a Mastra model-router string (here it reads `OPENAI_API_KEY`). `DIFFBOT_API_TOKEN` is
+read when a tool runs, or you can pass `apiKey`.
+
+Individual factories work too:
+
+```typescript
+import { Agent } from "@mastra/core/agent";
+import { diffbotExtract, diffbotWebSearch } from "@diffbot/ai-sdk";
+
+export const researcher = new Agent({
+  id: "diffbot-researcher",
+  name: "Diffbot researcher",
+  instructions: "Search, read, and cite.",
+  model: "openai/gpt-5-mini",
+  tools: { webSearch: diffbotWebSearch(), extract: diffbotExtract() },
+});
+```
+
+The keys are yours here, exactly as in [Quickstart](#quickstart).
+
+### MCP alternative
+
+Mastra can also reach Diffbot through the hosted MCP server. `MCPClient` ships in `@mastra/mcp`:
+
+```bash
+pnpm add @mastra/core @mastra/mcp
+```
+
+```typescript
+import { Agent } from "@mastra/core/agent";
+import { MCPClient } from "@mastra/mcp";
+
+const mcp = new MCPClient({
+  servers: {
+    diffbot: {
+      url: new URL("https://mcp.diffbot.com/mcp"),
+      requestInit: {
+        headers: { Authorization: `Bearer ${process.env.DIFFBOT_TOKEN}` },
+      },
+    },
+  },
+});
+
+export const researcher = new Agent({
+  id: "diffbot-mcp-researcher",
+  name: "Diffbot MCP researcher",
+  instructions: "Use the Diffbot tools to search, read, and cite.",
+  model: "openai/gpt-5-mini",
+  tools: await mcp.listTools(),
+});
+```
+
+`DIFFBOT_TOKEN` is your Diffbot API token (the same value as `DIFFBOT_API_TOKEN`). With MCP the
+server defines the tool set, names, and schemas, so there is no `diffbot_*` key contract. Use this
+package's tools when you want in-process calls, `only` subsets, injected clients, or Workers
+support.
+
+Runnable version: [`examples/mastra`](./examples/mastra).
+
 ## Tools and helpers
 
 Every runtime export of `@diffbot/ai-sdk`:
@@ -670,6 +761,7 @@ exported from the same entry. `DiffbotClient` is a type here; construct the clas
 | ------------------------------------------------- | ---------------------------------------------------------------- |
 | [`company-research`](./examples/company-research) | `diffbotTools()` agent loop, `generateText` or `streamText`      |
 | [`manual-rag`](./examples/manual-rag)             | KG + web search + extract, assembled into one prompt             |
+| [`mastra`](./examples/mastra)                     | Mastra `Agent` with `diffbotTools({ only })`, no adapter         |
 | [`worker`](./examples/worker)                     | Workers `env` bag, `retrieveWebSearch`, streamed `createDiffbot` |
 
 Shared setup and the env vars are in [`examples/README.md`](./examples/README.md). Each directory's

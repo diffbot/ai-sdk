@@ -1,6 +1,8 @@
 # `@diffbot/ai-sdk` examples
 
-Three programs, each runnable from a checkout of this repo. They import `@diffbot/ai-sdk`, which
+Four programs, each runnable from a checkout of this repo, except `mastra`: it has its own
+`package.json`, `.env.example`, and Node 22.13+ floor, and is installed and run from its own
+directory (see its README). They import `@diffbot/ai-sdk`, which
 resolves to `dist/` at runtime, so build once before `node` or Wrangler. `pnpm typecheck:examples`
 checks them against `src/` and does not need a token or a build.
 
@@ -23,14 +25,17 @@ node --env-file-if-exists=examples/.env examples/company-research/index.ts
 | `EXAMPLE_MODEL`      | The two Node examples, as the `model` passed to `generateText` / `streamText`                                    | Optional. Unset means `anthropic/claude-sonnet-5`                     |
 | `ANTHROPIC_API_KEY`  | Not read by these files. Present in `.env.example` for a direct `@ai-sdk/anthropic` model if you change the code | Optional                                                              |
 
+`mastra` reads its own `examples/mastra/.env`; see its README.
+
 The Worker does not use the gateway. Its token is a Wrangler secret or `examples/worker/.dev.vars`,
 described in [`worker/README.md`](./worker/README.md).
 
-| Example                                  | What it shows                                                                                         |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| [`company-research`](./company-research) | One-shot agent: ontology, Knowledge Graph, web search, and extract. Prints the answer plus citations. |
-| [`manual-rag`](./manual-rag)             | You choose the retrieval. KG rows, web snippets, and two extracted pages become one prompt.           |
-| [`worker`](./worker)                     | Cloudflare Workers: `env`-bag auth, `GET /search`, streamed `POST /ask` from `diffbot-small-xl`.      |
+| Example                                  | What it shows                                                                                                    |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [`company-research`](./company-research) | One-shot agent: ontology, Knowledge Graph, web search, and extract. Prints the answer plus citations.            |
+| [`manual-rag`](./manual-rag)             | You choose the retrieval. KG rows, web snippets, and two extracted pages become one prompt.                      |
+| [`mastra`](./mastra)                     | Mastra `Agent` given `diffbotTools({ only: [...] })` directly: web search + extract research agent. Node 22.13+. |
+| [`worker`](./worker)                     | Cloudflare Workers: `env`-bag auth, `GET /search`, streamed `POST /ask` from `diffbot-small-xl`.                 |
 
 Peers `ai` and (for the Worker) `@ai-sdk/openai-compatible` are devDependencies of this repo.
 Copying an example into another app means installing those peers yourself. Match

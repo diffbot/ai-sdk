@@ -21,5 +21,8 @@
       "@diffbot/ai-sdk/provider": ["./src/provider.ts"]
     }
   },
-  "include": ["**/*.ts"]
+  "include": ["**/*.ts"],
+  /* examples/mastra is self-contained (own package.json, @mastra/core is not a
+     dependency of this repo), so it is typechecked from its own directory. */
+  "exclude": ["mastra"]
 }

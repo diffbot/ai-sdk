@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `examples/mastra`: a runnable Mastra research agent that passes
+  `diffbotTools({ only: ["diffbot_web_search", "diffbot_extract"] })` straight into
+  `new Agent({ tools })`. Self-contained (own `package.json`), Node 22.13+.
+- README "Use with Mastra" guide: install, the bundle or individual factories in a Mastra `Agent`
+  with no adapter, and an MCP alternative via `@mastra/mcp`'s `MCPClient` against
+  `https://mcp.diffbot.com/mcp`.
+
 ## [0.1.0] - 2026-11-17
 
 First API of `@diffbot/ai-sdk`: Diffbot tools, retrieval helpers, and an OpenAI-compatible provider
