@@ -17,14 +17,11 @@ const question = process.argv.slice(2).join(" ") || DEFAULT_QUESTION;
 const model = process.env.EXAMPLE_MODEL ?? "openai/gpt-5-mini";
 
 /* This package reads DIFFBOT_API_TOKEN on its own; this example passes it
-   explicitly as `apiKey`. DIFFBOT_TOKEN is still accepted but deprecated. */
+   explicitly as `apiKey`. */
 const apiKey = process.env.DIFFBOT_API_TOKEN || process.env.DIFFBOT_TOKEN;
 if (!apiKey) {
   console.error("Set DIFFBOT_API_TOKEN first (see examples/mastra/.env.example).");
   process.exit(1);
-}
-if (!process.env.DIFFBOT_API_TOKEN) {
-  console.warn("DIFFBOT_TOKEN is deprecated; set DIFFBOT_API_TOKEN instead.");
 }
 
 const researcher = new Agent({

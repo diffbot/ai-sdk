@@ -731,7 +731,7 @@ export const researcher = new Agent({
 });
 ```
 
-`DIFFBOT_API_TOKEN` is your Diffbot API token. `DIFFBOT_TOKEN` is deprecated and will be removed in the next version of the Diffbot MCP server. With MCP the
+`DIFFBOT_API_TOKEN` is your Diffbot API token. With MCP the
 server defines the tool set, names, and schemas, so there is no `diffbot_*` key contract. Use this
 package's tools when you want in-process calls, `only` subsets, injected clients, or Workers
 support.
