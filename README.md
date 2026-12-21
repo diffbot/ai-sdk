@@ -716,7 +716,7 @@ const mcp = new MCPClient({
     diffbot: {
       url: new URL("https://mcp.diffbot.com/mcp"),
       requestInit: {
-        headers: { Authorization: `Bearer ${process.env.DIFFBOT_TOKEN}` },
+        headers: { Authorization: `Bearer ${process.env.DIFFBOT_API_TOKEN}` },
       },
     },
   },
@@ -731,7 +731,7 @@ export const researcher = new Agent({
 });
 ```
 
-`DIFFBOT_TOKEN` is your Diffbot API token (the same value as `DIFFBOT_API_TOKEN`). With MCP the
+`DIFFBOT_API_TOKEN` is your Diffbot API token. `DIFFBOT_TOKEN` is deprecated and will be removed in the next version of the Diffbot MCP server. With MCP the
 server defines the tool set, names, and schemas, so there is no `diffbot_*` key contract. Use this
 package's tools when you want in-process calls, `only` subsets, injected clients, or Workers
 support.

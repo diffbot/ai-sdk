@@ -16,7 +16,7 @@ Copy [`.env.example`](./.env.example) to `.env` (gitignored) and set:
 
 | Variable         | Required | Role                                                                                                                            |
 | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `DIFFBOT_TOKEN`  | yes      | Your Diffbot API token, passed to the tools as `apiKey`. Falls back to `DIFFBOT_API_TOKEN`. The script exits if neither is set. |
+| `DIFFBOT_API_TOKEN`  | yes      | Your Diffbot API token, passed to the tools as `apiKey`. `DIFFBOT_TOKEN` is deprecated but still accepted. The script exits if neither is set. |
 | `OPENAI_API_KEY` | yes      | Read by Mastra's model router for the default model `openai/gpt-5-mini`.                                                        |
 | `EXAMPLE_MODEL`  | no       | Any Mastra model-router string. Set that provider's key instead.                                                                |
 
