@@ -46,9 +46,27 @@ describe("diffbotAsk", () => {
     expect(out).toBe("Diffbot was founded in 2008.");
   });
 
-  it("returns an empty string when the stream carries no content", async () => {
-    const out = await runAsk(() => sseResponse("data: [DONE]\n"), { question: "anything?" });
-    expect(out).toBe("");
+  it.each([
+    ["an empty stream", "data: [DONE]\n"],
+    ["an error frame", 'data: {"error": {"message": "boom"}}\n'],
+    ["only reasoning", 'data: {"choices": [{"delta": {"content": "<think>hmm</think> "}}]}\n'],
+    ["a cut-off reasoning block", 'data: {"choices": [{"delta": {"content": "<think>hm"}}]}\n'],
+  ])("throws on %s instead of returning an empty answer", async (_name, body) => {
+    await expect(runAsk(() => sseResponse(body), { question: "anything?" })).rejects.toThrow(
+      "no answer text",
+    );
+  });
+
+  it("removes <think> blocks from the answer", async () => {
+    const body =
+      'data: {"choices": [{"delta": {"content": "<think>private\\nreasoning</think>"}}]}\n' +
+      'data: {"choices": [{"delta": {"content": "The answer."}}]}\n';
+    expect(await runAsk(() => sseResponse(body), { question: "q" })).toBe("The answer.");
+  });
+
+  it("requires a non-blank, bounded question", () => {
+    expect(diffbotAskInputSchema.safeParse({ question: "   " }).success).toBe(false);
+    expect(diffbotAskInputSchema.safeParse({ question: "a".repeat(10_001) }).success).toBe(false);
   });
 
   it("does not throw when constructed without a token", async () => {

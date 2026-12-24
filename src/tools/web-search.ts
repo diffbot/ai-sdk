@@ -7,17 +7,19 @@ import {
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 import { type DiffbotAuth, createClientResolver } from "../client.js";
+import { assertNoErrorBody } from "../errors.js";
+import { type OutputLimitOptions, cappedModelOutput, resolveMaxOutputChars } from "../output.js";
 
 const snippetEnum = z.enum(["short", "medium", "long", "full"] as const);
 
-export interface DiffbotWebSearchOptions extends DiffbotAuth {
+export interface DiffbotWebSearchOptions extends DiffbotAuth, OutputLimitOptions {
   numResults?: number;
   maxTokens?: number;
   snippetLength?: SnippetLength;
 }
 
 export const diffbotWebSearchInputSchema = z.object({
-  query: z.string().describe("Natural-language search query."),
+  query: z.string().trim().min(1).describe("Natural-language search query."),
   numResults: z
     .number()
     .int()
@@ -41,12 +43,16 @@ export function createWebSearchTool(
   options: DiffbotWebSearchOptions | undefined,
   resolveClient: () => DiffbotClient,
 ): Tool<z.infer<typeof diffbotWebSearchInputSchema>, JsonObject[]> {
+  const maxChars = resolveMaxOutputChars(options?.maxOutputChars);
+
   return tool({
     description:
       "Search the web via Diffbot. Returns a list of results, each with " +
       "title, pageUrl, score, and content.",
     inputSchema: diffbotWebSearchInputSchema,
-    execute: async (input) => {
+    toModelOutput: cappedModelOutput(maxChars),
+    execute: async (input, execution) => {
+      execution?.abortSignal?.throwIfAborted();
       const client = resolveClient();
       const numResults = input.numResults ?? options?.numResults;
       const snippetLength = input.snippetLength ?? options?.snippetLength;
@@ -57,6 +63,7 @@ export function createWebSearchTool(
         ...(snippetLength !== undefined ? { snippetLength } : {}),
       });
 
+      assertNoErrorBody(body, "search_results");
       const results = body.search_results;
       return Array.isArray(results) ? (results as JsonObject[]) : [];
     },

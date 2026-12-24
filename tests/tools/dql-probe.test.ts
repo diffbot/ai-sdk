@@ -1,4 +1,5 @@
 import { diffbotDqlProbe, diffbotDqlProbeInputSchema } from "../../src/tools/dql-probe.js";
+import { AuthError, RateLimitError } from "@diffbot/typescript";
 import { describe, expect, it } from "vitest";
 import { createMockFetch, jsonResponse, type MockHandler } from "../helpers/mock-fetch.js";
 import { toolExecOptions } from "../helpers/tool-exec.js";
@@ -140,5 +141,99 @@ describe("diffbotDqlProbe", () => {
       false,
     );
     expect(diffbotDqlProbeInputSchema.safeParse({ queries: ["q"] }).success).toBe(true);
+  });
+});
+
+describe("diffbotDqlProbe limits and failures", () => {
+  it("caps queries at 10 and workers at 8", () => {
+    const parse = (value: unknown) => diffbotDqlProbeInputSchema.safeParse(value).success;
+    expect(parse({ queries: Array(10).fill("q"), workers: 8 })).toBe(true);
+    expect(parse({ queries: Array(11).fill("q") })).toBe(false);
+    expect(parse({ queries: ["q"], workers: 9 })).toBe(false);
+    expect(parse({ queries: ["  "] })).toBe(false);
+  });
+
+  it("enforces the caps when execute is called directly", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const handler: MockHandler = async () => {
+      peak = Math.max(peak, ++inFlight);
+      await Promise.resolve();
+      inFlight -= 1;
+      return jsonResponse({ hits: 1 });
+    };
+    await expect(runProbe(handler, { queries: Array(11).fill("q") })).rejects.toThrow(/At most 10/);
+    expect(peak).toBe(0);
+
+    await runProbe(handler, { queries: Array(10).fill("q"), workers: 50 }, { workers: 50 });
+    expect(peak).toBeLessThanOrEqual(8);
+
+    expect(await runProbe(handler, { queries: ["q"], workers: 0 })).toEqual([
+      { query: "q", hits: 1 },
+    ]);
+  });
+
+  it("reports one bad query in place without failing the others", async () => {
+    const out = await runProbe(
+      (req) =>
+        req.json?.query === "bad"
+          ? jsonResponse({ message: "parse error near test-token" }, 400)
+          : jsonResponse({ hits: 3 }),
+      { queries: ["a", "bad", "c"] },
+    );
+    expect(out).toEqual([
+      { query: "a", hits: 3 },
+      { query: "bad", hits: null, error: "Diffbot API error 400: parse error near ***" },
+      { query: "c", hits: 3 },
+    ]);
+  });
+
+  it("reports an HTTP 200 error body as that query's error", async () => {
+    const out = await runProbe(() => jsonResponse({ errorCode: 400, error: "bad DQL" }), {
+      queries: ["a"],
+    });
+    expect(out).toEqual([{ query: "a", hits: null, error: "Diffbot API error 400: bad DQL" }]);
+  });
+
+  it.each([
+    [401, AuthError],
+    [429, RateLimitError],
+  ])("rejects on %i and starts no further queries", async (status, errorClass) => {
+    let calls = 0;
+    await expect(
+      runProbe(
+        () => {
+          calls += 1;
+          return jsonResponse({ message: "no" }, status);
+        },
+        { queries: ["a", "b", "c", "d"], workers: 1 },
+        { retry: false },
+      ),
+    ).rejects.toBeInstanceOf(errorClass);
+    expect(calls).toBe(1);
+  });
+
+  it.each([0, -1, Number.NaN])("throws on a factory `workers` of %s", (workers) => {
+    expect(() => diffbotDqlProbe({ workers })).toThrow(/at least 1/);
+  });
+
+  it("stops between queries once the call is aborted", async () => {
+    const controller = new AbortController();
+    let calls = 0;
+    const tool = diffbotDqlProbe({
+      apiKey: "t",
+      fetch: createMockFetch(() => {
+        calls += 1;
+        controller.abort();
+        return jsonResponse({ hits: 1 });
+      }),
+    });
+    await expect(
+      tool.execute!(
+        { queries: ["a", "b", "c"], workers: 1 },
+        { ...toolExecOptions(), abortSignal: controller.signal },
+      ),
+    ).rejects.toThrow(/abort/i);
+    expect(calls).toBe(1);
   });
 });

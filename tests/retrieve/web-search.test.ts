@@ -143,3 +143,15 @@ describe("retrieveWebSearch", () => {
     ).rejects.toThrow(/`k` must be a positive integer/);
   });
 });
+
+describe("retrieveWebSearch error bodies", () => {
+  it("throws on an HTTP 200 error body instead of returning no documents", async () => {
+    await expect(
+      retrieveWebSearch({
+        apiKey: "t",
+        fetch: createMockFetch(() => jsonResponse({ errorCode: 500, error: "backend down" })),
+        query: "q",
+      }),
+    ).rejects.toThrow("backend down");
+  });
+});
