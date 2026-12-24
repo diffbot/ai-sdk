@@ -216,3 +216,15 @@ describe("retrieveKnowledgeGraph request wiring", () => {
     expect(docs).toHaveLength(2);
   });
 });
+
+describe("retrieveKnowledgeGraph error bodies", () => {
+  it("throws on an HTTP 200 error body instead of returning no documents", async () => {
+    await expect(
+      retrieveKnowledgeGraph({
+        apiKey: "t",
+        fetch: createMockFetch(() => jsonResponse({ errorCode: 500, error: "backend down" })),
+        query: "q",
+      }),
+    ).rejects.toThrow("backend down");
+  });
+});

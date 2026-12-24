@@ -22,7 +22,12 @@ export {
   type DqlProbeResult,
 } from "./tools/dql-probe.js";
 export { diffbotAsk, type DiffbotAskOptions } from "./tools/ask.js";
-export { diffbotTools, type DiffbotToolName, type DiffbotToolsOptions } from "./tools/index.js";
+export {
+  diffbotTools,
+  type DiffbotPerToolOptions,
+  type DiffbotToolName,
+  type DiffbotToolsOptions,
+} from "./tools/index.js";
 
 export {
   retrieveKnowledgeGraph,
@@ -58,6 +63,8 @@ export {
 } from "./documents.js";
 
 export type { DiffbotAuth } from "./client.js";
+export type { OutputLimitOptions } from "./output.js";
+export type { ExtractApiName } from "./validate.js";
 
 /* SDK re-exports: every `@diffbot/typescript` name that appears in this package's public
    signatures, so callers never have to import it directly (it is our dependency, not a peer). */
@@ -69,5 +76,6 @@ export type {
   JsonObject,
   KVOntologyStore,
   OntologyStore,
+  RetryPolicy,
   SnippetLength,
 } from "@diffbot/typescript";

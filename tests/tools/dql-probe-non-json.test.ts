@@ -4,13 +4,15 @@ import { toolExecOptions } from "../helpers/tool-exec.js";
 
 /*
   `dql()` only returns raw bytes for `raw: true`, which the probe never sets, so
-  the non-JSON branch is reachable only by stubbing `dqlParallel` itself.
+  the non-JSON branch is reachable only by stubbing `dql` itself.
 */
 vi.mock("@diffbot/typescript", async (importOriginal) => {
   const actual = await importOriginal<typeof Sdk>();
   return {
     ...actual,
-    dqlParallel: vi.fn(async () => [new TextEncoder().encode("not json"), { hits: 7 }]),
+    dql: vi.fn(async (_client: unknown, query: string) =>
+      query === "raw" ? new TextEncoder().encode("not json") : { hits: 7 },
+    ),
   };
 });
 

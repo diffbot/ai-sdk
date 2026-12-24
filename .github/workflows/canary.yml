@@ -21,6 +21,7 @@ jobs:
   latest-peers:
     name: ai@latest + @ai-sdk/openai-compatible@latest
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:

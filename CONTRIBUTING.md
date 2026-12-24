@@ -16,7 +16,7 @@ pnpm build
 pnpm test:workers  # bundles tests/fixtures/worker for workerd (no CF account needed)
 ```
 
-After `pnpm test:peer:ai6` (or `:ai7`, or `:latest`) restore the lockfile — those scripts install peer versions over it:
+After `pnpm test:peer:ai6` (or `:ai7`, `:zod3`, or `:latest`) restore the lockfile — those scripts install peer versions over it:
 
 ```bash
 git checkout package.json pnpm-lock.yaml && pnpm install --frozen-lockfile
@@ -38,7 +38,7 @@ restore `pnpm-lock.yaml` before committing.
 | `canary.yml`      | Mondays at 14:17 UTC, dispatch                    | **none**                          |
 | `release.yml`     | `v*` tag; dispatch is a dry-run rehearsal         | **none** (npm trusted publishing) |
 
-`ci.yml` runs lint + typecheck, unit tests + build on Node 20 / 22 / 24, the peer matrix (`ai@6` + `@ai-sdk/openai-compatible@2`, `ai@7` + `@3`), the empty-token live-skip guard, and the Workers bundle check. **It must stay secret-free** — that is what lets every job run on fork PRs.
+`ci.yml` runs lint + typecheck, unit tests + build on Node 20 / 22 / 24, the peer matrix (`ai@6` + `@ai-sdk/openai-compatible@2`, `ai@7` + `@3`, and `zod@3.25.76` on `ai@6`), the empty-token live-skip guard, and the Workers bundle check. **It must stay secret-free** — that is what lets every job run on fork PRs.
 
 `release.yml` follows the shared npm release workflow standard for the four Diffbot TypeScript packages (`docs/conventions/npm-release-workflow.md` in diffbot-dev-docs). Its jobs:
 
@@ -60,9 +60,9 @@ To release:
 DIFFBOT_API_TOKEN=your-token pnpm test:live
 ```
 
-The live config allows 180 s per test — above the 120 s client timeout in `tests/live/helpers.ts`, so a slow request fails with the client's own abort instead of an opaque vitest timeout — and retries once, because Diffbot's RAG endpoint occasionally stalls mid-stream. Keep retries out of the unit config.
+The live config allows 180 s per test — above the 120 s client timeout in `tests/live/helpers.ts`, so a slow request fails with the client's own abort instead of an opaque vitest timeout — and retries once, because Diffbot's RAG endpoint occasionally stalls mid-stream. SDK retries are off in the live client, so the worst case is 14 requests. Keep retries out of the unit config.
 
-Every tool, both retrievers, `loadExtract` and the provider (`generateText` + `streamText`) have a live file; keep new ones to one request each.
+The suite is one smoke file, `tests/live/smoke.live.test.ts`, with 7 requests: extract, web search, Knowledge Graph, entities, ask, the provider's `streamText`, and ontology. The retrievers, loaders and DQL probe use the same endpoints and are covered offline only. Keep it at 5–7 requests, each asserting non-empty content; put behavior cases in the offline tests.
 
 Live tests consume real Diffbot quota. `.github/workflows/integration.yml` runs them on push to `main`, on a twice-monthly drift schedule (1st and 15th at 14:17 UTC), and on `workflow_dispatch` — never on `pull_request` or `pull_request_target`, which would hand the token to fork-submitted workflow code. That workflow is the only holder of the secret; keep it out of `ci.yml`. It also fails fast when the secret is missing or blank, so a misconfigured repo is red rather than silently all-skipped.
 

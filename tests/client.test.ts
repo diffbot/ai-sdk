@@ -101,3 +101,33 @@ describe("createClientResolver", () => {
     expect(authFetch).not.toHaveBeenCalled();
   });
 });
+
+describe("createClientResolver blank apiKey and retry", () => {
+  const saved = process.env.DIFFBOT_API_TOKEN;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.DIFFBOT_API_TOKEN;
+    else process.env.DIFFBOT_API_TOKEN = saved;
+  });
+
+  it.each(["", "   "])("does not fall back to the environment token for apiKey=%j", (apiKey) => {
+    process.env.DIFFBOT_API_TOKEN = "platform-token";
+    expect(() => createClientResolver({ apiKey })()).toThrow("`apiKey` was provided but is blank");
+  });
+
+  it.each([
+    [false as const, 1],
+    [{ maxAttempts: 2, baseDelayMs: 0 }, 2],
+  ])("forwards retry=%j to the client", async (retry, attempts) => {
+    let calls = 0;
+    const client = createClientResolver({
+      apiKey: "t",
+      retry,
+      fetch: createMockFetch(() => {
+        calls += 1;
+        return jsonResponse({}, 500);
+      }),
+    })();
+    await expect(webSearch(client, "q")).rejects.toThrow();
+    expect(calls).toBe(attempts);
+  });
+});
