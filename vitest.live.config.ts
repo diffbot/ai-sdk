@@ -13,7 +13,8 @@ export default defineConfig({
     /*
       Diffbot's RAG endpoint occasionally stalls mid-stream and the socket times out. One
       retry keeps a transient server stall from failing a scheduled integration run; a real
-      regression still fails twice. Never add retries to the unit config.
+      regression still fails twice. SDK retries are off (tests/live/helpers.ts), so the worst
+      case is twice the suite's 7 requests. Never add retries to the unit config.
     */
     retry: 1,
   },

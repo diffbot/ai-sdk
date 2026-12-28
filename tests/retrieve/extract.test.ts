@@ -175,3 +175,49 @@ describe("streamExtract", () => {
     expect(done.done).toBe(true);
   });
 });
+
+describe.each([
+  ["loadExtract", (o: Parameters<typeof loadExtract>[0]) => loadExtract(o)],
+  ["streamExtract", (o: Parameters<typeof streamExtract>[0]) => streamExtract(o).next()],
+])("%s input validation", (_name, run) => {
+  async function attempt(extra: { url?: string; api?: string }) {
+    let calls = 0;
+    const result = run({
+      apiKey: "t",
+      fetch: createMockFetch(() => {
+        calls += 1;
+        return jsonResponse({ objects: [{ text: "x" }] });
+      }),
+      urls: [extra.url ?? "https://example.com"],
+      ...(extra.api !== undefined ? { api: extra.api } : {}),
+    });
+    return { result, calls: () => calls };
+  }
+
+  it.each([
+    "../v4/account",
+    "%2e%2e/v4/account",
+    "..%2fv4/account",
+    "article/../x",
+    "crawl",
+    "crawl?name=x&delete=1",
+    "article#",
+    "",
+  ])("rejects api %j with no request", async (api) => {
+    const { result, calls } = await attempt({ api });
+    await expect(result).rejects.toThrow(/Invalid extract `api`/);
+    expect(calls()).toBe(0);
+  });
+
+  it("rejects a non-http URL with no request", async () => {
+    const { result, calls } = await attempt({ url: "ftp://x/y" });
+    await expect(result).rejects.toThrow(/Extract `url`/);
+    expect(calls()).toBe(0);
+  });
+
+  it("allows a developer's custom api", async () => {
+    const { result, calls } = await attempt({ api: "myCustomApi" });
+    await result;
+    expect(calls()).toBe(1);
+  });
+});

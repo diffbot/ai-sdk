@@ -7,6 +7,7 @@ import {
   type DiffbotDocument,
   type DiffbotDocumentOptions,
 } from "../documents.js";
+import { assertNoErrorBody } from "../errors.js";
 
 export interface RetrieveWebSearchOptions extends DiffbotAuth, DiffbotDocumentOptions {
   query: string;
@@ -38,6 +39,7 @@ export async function retrieveWebSearch(
     ...(snippetLength !== undefined ? { snippetLength } : {}),
   });
 
+  assertNoErrorBody(body, "search_results");
   const results = Array.isArray(body.search_results) ? (body.search_results as JsonObject[]) : [];
   return results
     .slice(0, k)

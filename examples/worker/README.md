@@ -11,6 +11,10 @@ Two routes:
 
 Any other path responds with 404 and the route list. An empty `q` or `question` responds with 400.
 
+> **Neither route has authentication.** A public deployment lets anyone spend the Diffbot quota of
+> the token's owner. Before deploying, put the Worker behind your own auth (Cloudflare Access, a
+> shared-secret header, …) and rate limiting.
+
 The answer is Diffbot's own RAG model, so this example does not use `AI_GATEWAY_API_KEY`,
 `EXAMPLE_MODEL`, or `ANTHROPIC_API_KEY`. `diffbot-small-xl` rejects user-defined tools; this Worker
 does not pass any. Streaming matters because the RAG endpoint routinely takes 15–30 seconds, and the

@@ -1,5 +1,6 @@
 import { DiffbotClient, KVOntologyStore, type KVLike } from "@diffbot/typescript";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { convertToModelMessages } from "ai";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { diffbotTools } from "../../src/tools/index.js";
 import {
   createMockFetch,
@@ -155,5 +156,112 @@ describe("diffbotTools", () => {
       "Organization",
     ]);
     expect(fetches).toBe(1);
+  });
+});
+
+describe("diffbotTools cancellation and settings", () => {
+  const inputs = {
+    diffbot_web_search: { query: "q" },
+    diffbot_extract: { url: "https://example.com" },
+    diffbot_knowledge_graph: { query: "type:Organization" },
+    diffbot_entities: { text: "t" },
+    diffbot_ontology: { op: "types" },
+    diffbot_dql_probe: { queries: ["q"] },
+    diffbot_ask: { question: "q" },
+  } as const;
+
+  it("makes no request from any tool given an aborted signal", async () => {
+    let calls = 0;
+    const tools = diffbotTools({
+      apiKey: "t",
+      fetch: createMockFetch(() => {
+        calls += 1;
+        return jsonResponse({});
+      }),
+    });
+    for (const [name, input] of Object.entries(inputs)) {
+      await expect(
+        tools[name as keyof typeof inputs].execute!(input, {
+          ...toolExecOptions(),
+          abortSignal: AbortSignal.abort(),
+        }),
+      ).rejects.toThrow(/abort/i);
+    }
+    expect(calls).toBe(0);
+  });
+
+  it("throws on an unknown name in `only` or `toolOptions`", () => {
+    const typo = "diffbot_websearch" as "diffbot_web_search";
+    expect(() => diffbotTools({ only: [typo] })).toThrow(/Unknown tool name in `only`/);
+    expect(() => diffbotTools({ toolOptions: { [typo]: {} } })).toThrow(
+      /Unknown tool name in `toolOptions`/,
+    );
+  });
+
+  it("types the result as only the selected tools", () => {
+    const tools = diffbotTools({ only: ["diffbot_extract"] });
+    expect(Object.keys(tools)).toEqual(["diffbot_extract"]);
+    expectTypeOf<keyof typeof tools>().toEqualTypeOf<"diffbot_extract">();
+  });
+
+  it("passes per-tool options to the request", async () => {
+    const seen: MockRequest[] = [];
+    const tools = diffbotTools({
+      apiKey: "t",
+      fetch: createMockFetch((req) => {
+        seen.push(req);
+        return jsonResponse({ search_results: [], objects: [{ text: "x" }] });
+      }),
+      toolOptions: {
+        diffbot_web_search: { maxTokens: 123, numResults: 2 },
+        diffbot_extract: { api: "article", extractOptions: { paging: false } },
+      },
+    });
+    await tools.diffbot_web_search.execute!({ query: "q" }, toolExecOptions());
+    await tools.diffbot_extract.execute!({ url: "https://example.com" }, toolExecOptions());
+
+    expect(seen[0]!.params.get("maxTokens")).toBe("123");
+    expect(seen[0]!.params.get("size")).toBe("2");
+    expect(seen[1]!.url).toBe("https://api.diffbot.com/v3/article");
+    expect(seen[1]!.params.get("paging")).toBe("false");
+  });
+
+  it("caps a tool result when the AI SDK converts it into a model message", async () => {
+    const tools = diffbotTools({ apiKey: "t", maxOutputChars: 500, only: ["diffbot_ask"] });
+    const messages = await convertToModelMessages(
+      [
+        {
+          role: "assistant",
+          parts: [
+            {
+              type: "tool-diffbot_ask",
+              toolCallId: "1",
+              state: "output-available",
+              input: { question: "q" },
+              output: "a".repeat(2_000),
+            },
+          ],
+        },
+      ],
+      { tools },
+    );
+    const sent = JSON.stringify(messages);
+    expect(sent).toContain("Output truncated to fit 500 characters");
+    expect(sent).not.toContain("a".repeat(600));
+  });
+
+  it("applies the bundle's maxOutputChars unless a tool overrides it", async () => {
+    const tools = diffbotTools({
+      apiKey: "t",
+      maxOutputChars: 500,
+      toolOptions: { diffbot_entities: { maxOutputChars: Infinity } },
+    });
+    const output = "a".repeat(2_000);
+    const forModel = async (name: "diffbot_ask" | "diffbot_entities") =>
+      (await tools[name].toModelOutput!({ toolCallId: "t", input: {}, output })) as {
+        value: string;
+      };
+    expect((await forModel("diffbot_ask")).value.length).toBeLessThanOrEqual(500);
+    expect((await forModel("diffbot_entities")).value).toBe(output);
   });
 });

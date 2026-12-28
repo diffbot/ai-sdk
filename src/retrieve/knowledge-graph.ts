@@ -8,6 +8,7 @@ import {
   type DiffbotDocumentOptions,
   type ResolvedShapeOptions,
 } from "../documents.js";
+import { assertNoErrorBody } from "../errors.js";
 
 function isPlainObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -74,6 +75,7 @@ export async function retrieveKnowledgeGraph(
     throw new TypeError("DQL returned a non-JSON body; this helper needs `format: 'json'`.");
   }
 
+  assertNoErrorBody(body, "data");
   const data = Array.isArray(body.data) ? (body.data as JsonObject[]) : [];
   return data
     .slice(0, k)

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CrawlEventType, type CrawlEvent } from "@diffbot/typescript";
 import type { DiffbotDocument } from "../../src/documents.js";
 import {
@@ -246,5 +246,121 @@ describe("loadCrawl download path", () => {
   it("falls back to title, then URL, for content", () => {
     expect(defaultCrawlRecordMapper({ pageUrl: "u", title: "T" }).content).toBe("T");
     expect(defaultCrawlRecordMapper({ pageUrl: "u" }).content).toBe("u");
+  });
+});
+
+describe("crawl deadlines, tokens and job names", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /* A job that never reaches a terminal status. */
+  function runningJob(kinds: string[]) {
+    return createMockFetch((req) => {
+      if (req.url.endsWith("/data")) return new Response("", { status: 200 });
+      kinds.push(req.params.get("seeds") ? "create" : "status");
+      return jsonResponse({ jobs: [{ name: "j", jobStatus: { status: 7 } }] });
+    });
+  }
+
+  describe.each([
+    ["watch", undefined],
+    ["download", true as const],
+  ])("%s path", (_name, download) => {
+    const start = (kinds: string[], extra: { maxWaitMs?: number; abortSignal?: AbortSignal }) =>
+      loadCrawl({
+        apiKey: "t",
+        fetch: runningJob(kinds),
+        site: "https://example.com",
+        crawlOptions: { jobName: "j", pollInterval: 1_000 },
+        ...(download ? { download } : {}),
+        ...extra,
+      });
+
+    it("stops polling at maxWaitMs", async () => {
+      vi.useFakeTimers();
+      const kinds: string[] = [];
+      const outcome = expect(start(kinds, { maxWaitMs: 2_500 })).rejects.toMatchObject({
+        name: "TimeoutError",
+      });
+      await vi.advanceTimersByTimeAsync(2_500);
+      await outcome;
+      const polled = kinds.length;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(kinds.length).toBe(polled);
+    });
+
+    it("stops polling when aborted", async () => {
+      vi.useFakeTimers();
+      const controller = new AbortController();
+      const kinds: string[] = [];
+      const outcome = expect(start(kinds, { abortSignal: controller.signal })).rejects.toThrow(
+        /abort/i,
+      );
+      await vi.advanceTimersByTimeAsync(1_500);
+      controller.abort();
+      await outcome;
+      const polled = kinds.length;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(kinds.length).toBe(polled);
+    });
+
+    it("sends nothing when already aborted", async () => {
+      const kinds: string[] = [];
+      await expect(start(kinds, { abortSignal: AbortSignal.abort() })).rejects.toThrow(/abort/i);
+      expect(kinds).toEqual([]);
+    });
+
+    it("rejects a non-positive maxWaitMs", async () => {
+      await expect(start([], { maxWaitMs: 0 })).rejects.toThrow(/maxWaitMs/);
+    });
+  });
+
+  it("never hands a record's token to a custom recordMapper", async () => {
+    const seen: unknown[] = [];
+    await loadCrawl({
+      apiKey: "t",
+      fetch: createMockFetch((req) => {
+        if (req.url.endsWith("/data")) {
+          return jsonResponse([{ pageUrl: "u", token: "echoed", meta: { token: "echoed" } }]);
+        }
+        return jsonResponse({ jobs: [{ name: "j", jobStatus: { status: 9 } }] });
+      }),
+      site: "https://example.com",
+      download: {
+        recordMapper: (record) => {
+          seen.push(record);
+          return null;
+        },
+      },
+    });
+    expect(seen).toEqual([{ pageUrl: "u", meta: {} }]);
+  });
+
+  it.each([
+    ["watch: false", { watch: false }, undefined],
+    ["download", {}, true as const],
+  ])("gives two unnamed %s crawls different job names", async (_name, crawlOptions, download) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    const names: string[] = [];
+    const run = () =>
+      loadCrawl({
+        apiKey: "t",
+        fetch: createMockFetch((req) => {
+          if (req.url.endsWith("/data")) return jsonResponse([]);
+          if (req.params.get("seeds")) names.push(req.params.get("name")!);
+          return jsonResponse({ jobs: [{ jobStatus: { status: 9 } }] });
+        }),
+        site: "https://example.com",
+        crawlOptions,
+        ...(download ? { download } : {}),
+      });
+    await run();
+    await run();
+
+    expect(names).toHaveLength(2);
+    expect(names[0]).not.toBe(names[1]);
+    for (const name of names) expect(name.length).toBeLessThanOrEqual(30);
   });
 });

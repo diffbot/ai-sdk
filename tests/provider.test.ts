@@ -203,3 +203,45 @@ describe("createDiffbot auth and passthrough", () => {
     expect(seen?.headers.get("Authorization")).toBe("Bearer test-token");
   });
 });
+
+describe("createDiffbot blank apiKey and error detail", () => {
+  it("throws for a blank apiKey even when an environment token is set", async () => {
+    let calls = 0;
+    await withEnvToken("platform-token", async () => {
+      const diffbot = createDiffbot({
+        apiKey: "  ",
+        fetch: createMockFetch(() => {
+          calls += 1;
+          return completionResponse("ok");
+        }),
+      });
+      await expect(
+        generateText({ model: diffbot("diffbot-small-xl"), prompt: "hi" }),
+      ).rejects.toThrow("`apiKey` was provided but is blank");
+    });
+    expect(calls).toBe(0);
+  });
+
+  it.each([
+    ["model does not support tools", "model does not support tools"],
+    [[{ msg: "field required" }], '[{"msg":"field required"}]'],
+  ])("puts { detail: %j } in the error message", async (detail, message) => {
+    const diffbot = createDiffbot({
+      apiKey: "t",
+      fetch: createMockFetch(() => jsonResponse({ detail }, 400)),
+    });
+    await expect(
+      generateText({ model: diffbot("diffbot-small-xl"), prompt: "hi", maxRetries: 0 }),
+    ).rejects.toMatchObject({ message, statusCode: 400 });
+  });
+
+  it("leaves an OpenAI-shaped error alone", async () => {
+    const diffbot = createDiffbot({
+      apiKey: "t",
+      fetch: createMockFetch(() => jsonResponse({ error: { message: "nope" } }, 400)),
+    });
+    await expect(
+      generateText({ model: diffbot("diffbot-small-xl"), prompt: "hi", maxRetries: 0 }),
+    ).rejects.toMatchObject({ message: "nope", statusCode: 400 });
+  });
+});

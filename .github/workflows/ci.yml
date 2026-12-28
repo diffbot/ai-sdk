@@ -17,6 +17,7 @@ jobs:
   lint:
     name: lint + typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,6 +34,7 @@ jobs:
   test:
     name: unit tests (node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -52,14 +54,15 @@ jobs:
 
   peer-matrix:
     # Both supported pairs, against the same source: ai@6 + @ai-sdk/openai-compatible@2
-    # and ai@7 + @3. The pairing itself lives in the `test:peer:*` scripts in
+    # and ai@7 + @3, plus the oldest supported zod (3.25.76) on the ai@6 pair. The pairing itself lives in the `test:peer:*` scripts in
     # package.json so the same leg can be reproduced locally.
     name: peer matrix (${{ matrix.peer }})
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        peer: [ai6, ai7]
+        peer: [ai6, ai7, zod3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -75,6 +78,7 @@ jobs:
   live-skip-guard:
     name: live suite skip guard (empty token)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -95,6 +99,7 @@ jobs:
     # every other job here.
     name: Cloudflare Workers bundle (wrangler --dry-run)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -117,6 +122,7 @@ jobs:
     # Needs no secrets, like every other job in this workflow.
     name: doc + example typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:

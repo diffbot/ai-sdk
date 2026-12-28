@@ -1,6 +1,7 @@
 import { extract, type ExtractOptions, type JsonObject } from "@diffbot/typescript";
 import { type DiffbotAuth, createClientResolver } from "../client.js";
 import { shapeExtractResponse, type DiffbotDocument } from "../documents.js";
+import { assertExtractApi, normalizeExtractUrl } from "../validate.js";
 
 export type ExtractDocumentMapper = (url: string, raw: JsonObject) => DiffbotDocument;
 
@@ -23,6 +24,7 @@ function defaultExtractMapper(url: string, raw: JsonObject): DiffbotDocument {
       pageUrl: shaped.pageUrl,
       resolvedPageUrl: shaped.resolvedPageUrl,
       type: shaped.type,
+      ...(shaped.note !== undefined ? { note: shaped.note } : {}),
     },
   };
 }
@@ -38,14 +40,15 @@ export async function* streamExtract(
     documentMapper,
     ...auth
   } = options;
+  const apiName = assertExtractApi(api, { allowCustom: true });
   const client = createClientResolver(auth)();
   const mapper = documentMapper ?? defaultExtractMapper;
 
   for (const url of urls) {
     const raw = (await extract(
       client,
-      url,
-      api,
+      normalizeExtractUrl(url),
+      apiName,
       fmt,
       extractOptions as Parameters<typeof extract<string>>[4],
     )) as JsonObject;

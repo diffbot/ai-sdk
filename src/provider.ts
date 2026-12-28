@@ -14,6 +14,35 @@ function usableToken(value: string | undefined): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+/*
+  Diffbot's LLM endpoint reports errors as `{ "detail": ... }`; the provider only reads the
+  OpenAI `{ "error": { "message" } }` shape and would otherwise surface just "Bad Request".
+*/
+async function withOpenAIError(response: Response): Promise<Response> {
+  if (response.ok) return response;
+
+  let body: unknown;
+  try {
+    body = await response.clone().json();
+  } catch {
+    return response;
+  }
+  if (typeof body !== "object" || body === null || "error" in body || !("detail" in body)) {
+    return response;
+  }
+
+  const message = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+  const headers = new Headers(response.headers);
+  // The body changes, so the original framing headers no longer describe it.
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  return new Response(JSON.stringify({ ...body, error: { message } }), {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export interface CreateDiffbotOptions {
   /** API token. Defaults to `DIFFBOT_API_TOKEN`, resolved lazily on each request. */
   apiKey?: string;
@@ -29,6 +58,13 @@ export function createDiffbot(options?: CreateDiffbotOptions) {
   const userFetch = options?.fetch;
 
   const resolveToken = (): string => {
+    /* A blank key never falls back to the environment token; only an omitted one does. */
+    if (options?.apiKey !== undefined && !staticKey) {
+      throw new Error(
+        `${PROVIDER_NO_TOKEN_MESSAGE} \`apiKey\` was provided but is blank; omit it to use the ` +
+          "environment token.",
+      );
+    }
     const token = staticKey ?? usableToken(resolveTokenFromEnv(undefined, options?.env));
     if (!token) {
       throw new Error(PROVIDER_NO_TOKEN_MESSAGE);
@@ -54,7 +90,7 @@ export function createDiffbot(options?: CreateDiffbotOptions) {
       headers.set("Authorization", `Bearer ${resolveToken()}`);
     }
     const underlying = userFetch ?? globalThis.fetch;
-    return underlying(input, { ...init, headers });
+    return withOpenAIError(await underlying(input, { ...init, headers }));
   };
 
   return createOpenAICompatible<DiffbotChatModelId, string, string, string>({

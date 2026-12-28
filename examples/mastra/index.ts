@@ -18,7 +18,7 @@ const model = process.env.EXAMPLE_MODEL ?? "openai/gpt-5-mini";
 
 /* This package reads DIFFBOT_API_TOKEN on its own; this example passes it
    explicitly as `apiKey`. */
-const apiKey = process.env.DIFFBOT_API_TOKEN || process.env.DIFFBOT_TOKEN;
+const apiKey = process.env.DIFFBOT_API_TOKEN;
 if (!apiKey) {
   console.error("Set DIFFBOT_API_TOKEN first (see examples/mastra/.env.example).");
   process.exit(1);

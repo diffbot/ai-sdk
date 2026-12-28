@@ -1,4 +1,5 @@
 import type { JsonObject } from "@diffbot/typescript";
+import { DEFAULT_MAX_OUTPUT_CHARS, fitValue, stripTokens } from "./output.js";
 
 export interface DiffbotDocument {
   content: string;
@@ -76,18 +77,39 @@ export interface ShapedExtractResponse {
   pageUrl?: string;
   resolvedPageUrl?: string;
   type?: string;
+  /** Set when there was nothing to extract, or a structured rendering had to be trimmed. */
+  note?: string;
 }
 
 export function shapeExtractResponse(raw: JsonObject): ShapedExtractResponse {
   const objects = Array.isArray(raw.objects) ? (raw.objects as JsonObject[]) : [];
   const first = objects[0] ?? {};
+  const text = asString(first.content) ?? asString(first.text) ?? asString(raw.markdown);
+  const { content, note } = text !== undefined ? { content: text } : renderObjects(objects);
   return {
-    content: asString(first.content) ?? asString(first.text) ?? asString(raw.markdown) ?? "",
+    content,
+    ...(note !== undefined ? { note } : {}),
     title: asString(first.title) ?? asString(raw.title),
     pageUrl: asString(first.pageUrl) ?? asString(raw.url),
     resolvedPageUrl: asString(first.resolvedPageUrl),
     type: asString(first.type) ?? asString(raw.type),
   };
+}
+
+/*
+  List, discussion, image, product and other structured pages carry their data in fields such as
+  `items` or `posts` rather than a text body, so that data is rendered as compact JSON.
+*/
+function renderObjects(objects: JsonObject[]): { content: string; note?: string } {
+  if (objects.length === 0) {
+    return { content: "", note: "No content could be extracted from this URL." };
+  }
+  const data = stripTokens(objects.length === 1 ? objects[0] : objects);
+  const fitted = fitValue(data, DEFAULT_MAX_OUTPUT_CHARS);
+  const content = JSON.stringify(fitted);
+  return content.length < JSON.stringify(data).length
+    ? { content, note: "Structured content was trimmed to fit." }
+    : { content };
 }
 
 /*

@@ -2,8 +2,50 @@
 
 ## [Unreleased]
 
+### Security
+
+- `diffbotExtract`'s model-facing `api` is now an enum of the built-in extract APIs. A free string
+  allowed path traversal and query injection with your token, including state-changing endpoints.
+  **Models can no longer choose a custom API; developers still can** (factory `api`, `loadExtract`,
+  `streamExtract`: letters, digits, `_`, `-`, and not `crawl` or `bulk`).
+- Extract URLs must be http(s), without embedded credentials or control characters, and at most
+  2,048 characters. A bare domain gets `https://`.
+- Ontology `search` and `search` filters are matched as literal text (`|` for alternatives, 100
+  characters at most), not as regular expressions, so a model-supplied pattern can no longer hang the
+  process.
+- A blank `apiKey` now throws instead of falling back to `DIFFBOT_API_TOKEN`, in the tools, helpers
+  and provider. Only an omitted `apiKey` falls back.
+- A custom crawl `recordMapper` no longer receives the token the server echoes in each record.
+
+### Changed
+
+- Tool output sent to the model is capped by the new `maxOutputChars` option (default 60,000), with a
+  truncation note. `execute` results are unchanged by the cap.
+- `diffbotDqlProbe` accepts at most 10 queries and 8 workers, reports a failed query as
+  `{ query, hits: null, error }` instead of rejecting the whole probe, and stops on authentication or
+  rate-limit errors. A factory `workers` below 1 throws.
+- `diffbotAsk` removes `<think>` blocks and throws on an empty answer instead of returning `""`.
+- `diffbotExtract` returns structured page types (list, discussion, image, product, …) as JSON in
+  `content`, and says so in `note` when nothing was extracted. `fmt` is now `markdown` or `json`.
+- Web search and Knowledge Graph tools and retrievers throw on an HTTP 200 `errorCode` body instead
+  of returning an empty result.
+- `query`, `question`, `text` and `url` must be non-blank; `question` and entity `text` have length
+  limits.
+- `diffbotTools()` throws on an unknown tool name, and its return type contains only the tools named
+  in `only`.
+- The live suite is one 7-request smoke file.
+
+### Fixed
+
+- Every tool honors an already-aborted `abortSignal` without sending a request.
+- Provider errors include Diffbot's `detail` message instead of only the status text.
+- Unnamed crawls started in the same second no longer share a job name.
+- `examples/mastra` reads only `DIFFBOT_API_TOKEN`.
+
 ### Added
 
+- `retry` on the auth options, `maxWaitMs` and `abortSignal` on `loadCrawl` / `streamCrawl`, and
+  `toolOptions` on `diffbotTools()`.
 - `examples/mastra`: a runnable Mastra research agent that passes
   `diffbotTools({ only: ["diffbot_web_search", "diffbot_extract"] })` straight into
   `new Agent({ tools })`. Self-contained (own `package.json`), Node 22.13+.

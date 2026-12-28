@@ -9,8 +9,19 @@ import { tool, type Tool } from "ai";
 import { z } from "zod";
 import { type DiffbotAuth, createClientResolver } from "../client.js";
 import { shapeExtractResponse, type ShapedExtractResponse } from "../documents.js";
+import { type OutputLimitOptions, cappedModelOutput, resolveMaxOutputChars } from "../output.js";
+import {
+  assertExtractApi,
+  EXTRACT_APIS,
+  MAX_EXTRACT_URL_LENGTH,
+  normalizeExtractUrl,
+} from "../validate.js";
 
-export interface DiffbotExtractOptions extends DiffbotAuth {
+export interface DiffbotExtractOptions extends DiffbotAuth, OutputLimitOptions {
+  /**
+   * Default extract API when the model names none. May be a custom API name; the model itself
+   * can only pick a built-in one.
+   */
   api?: string;
   fmt?: string;
   /**
@@ -29,13 +40,18 @@ export interface DiffbotExtractToolError {
 export type DiffbotExtractToolOutput = ShapedExtractResponse | DiffbotExtractToolError;
 
 const inputSchema = z.object({
-  url: z.string().describe("URL to extract structured content from."),
-  api: z
+  url: z
     .string()
+    .trim()
+    .min(1)
+    .max(MAX_EXTRACT_URL_LENGTH)
+    .describe("URL (http or https) to extract structured content from."),
+  api: z
+    .enum(EXTRACT_APIS)
     .optional()
     .describe("Diffbot extract API to call. Defaults to `analyze` (auto-detects content type)."),
   fmt: z
-    .string()
+    .enum(["markdown", "json"])
     .optional()
     .describe("Output format. `markdown` uses Diffbot's LLM-optimized mode."),
 });
@@ -51,20 +67,29 @@ export function createExtractTool(
   options: DiffbotExtractOptions | undefined,
   resolveClient: () => DiffbotClient,
 ): Tool<z.infer<typeof inputSchema>, DiffbotExtractToolOutput> {
+  const maxChars = resolveMaxOutputChars(options?.maxOutputChars);
+
   return tool({
     description:
       "Extract structured content (title, text, type, resolved URL) from a " +
       "single web page. Use for reading the contents of a known URL.",
     inputSchema,
-    execute: async (input) => {
-      const client = resolveClient();
-      const api = input.api ?? options?.api ?? "analyze";
+    toModelOutput: cappedModelOutput(maxChars),
+    execute: async (input, execution) => {
+      execution?.abortSignal?.throwIfAborted();
+      // The model is held to the built-in APIs; only the developer may name a custom one.
+      const api =
+        input.api !== undefined
+          ? assertExtractApi(input.api)
+          : assertExtractApi(options?.api ?? "analyze", { allowCustom: true });
+      const url = normalizeExtractUrl(input.url);
       const fmt = input.fmt ?? options?.fmt ?? "markdown";
+      const client = resolveClient();
 
       try {
         const raw = (await extract(
           client,
-          input.url,
+          url,
           api,
           fmt,
           // `api` is a runtime string, so the per-API option union cannot be narrowed here.

@@ -158,9 +158,9 @@ describe("diffbotOntology drill-down ops", () => {
     expect(fields).toEqual(["name: [String]", "location: [Location] [isComposite]"]);
   });
 
-  it("filters fields by regex", async () => {
+  it("filters fields by literal substring", async () => {
     const harness = makeTool();
-    expect(await run(harness, { op: "fields", name: "Organization", search: "^loc" })).toEqual([
+    expect(await run(harness, { op: "fields", name: "Organization", search: "LOC" })).toEqual([
       "location: [Location] [isComposite]",
     ]);
   });
@@ -178,9 +178,9 @@ describe("diffbotOntology drill-down ops", () => {
     expect(await run(harness, { op: "enum", name: "Language" })).toEqual(["EN", "FR"]);
   });
 
-  it("searches names by regex", async () => {
+  it("searches names by literal substring", async () => {
     const harness = makeTool();
-    expect(await run(harness, { op: "search", name: "^tech" })).toEqual(["Technology"]);
+    expect(await run(harness, { op: "search", name: "tech" })).toEqual(["Technology"]);
   });
 });
 
@@ -225,10 +225,37 @@ describe("diffbotOntology recoverable errors", () => {
     });
   });
 
-  it("returns {error, hint} for an invalid search regex", async () => {
+  it("returns {error, hint} for search text that is too long or empty", async () => {
     const harness = makeTool();
-    const out = await run(harness, { op: "search", name: "(" });
-    expect(out).toMatchObject({ error: expect.stringMatching(/regular expression/i), hint: HINT });
+    for (const input of [
+      { op: "search", name: "a".repeat(101) },
+      { op: "search", name: "|" },
+      { op: "fields", name: "Organization", search: "a".repeat(101) },
+    ] as const) {
+      expect(await run(harness, input)).toEqual({ error: expect.any(String), hint: HINT });
+    }
+  });
+});
+
+describe("diffbotOntology search input is not a regex", () => {
+  it("treats a backtracking pattern as literal text and returns promptly", async () => {
+    const harness = makeTool();
+    const started = Date.now();
+    expect(await run(harness, { op: "search", name: "^(\\w+\\s?)+$" })).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
+  it("treats metacharacters literally and `|` as alternatives", async () => {
+    const harness = makeTool();
+    expect(await run(harness, { op: "search", name: "(" })).toEqual([]);
+    expect(await run(harness, { op: "search", name: "." })).toEqual([]);
+    expect(await run(harness, { op: "search", name: "tech|semi|" })).toEqual([
+      "Semiconductor Companies",
+      "Technology",
+    ]);
+    expect(
+      await run(harness, { op: "taxonomy", name: "OrganizationCategory", search: "semi|nope" }),
+    ).toEqual(["Semiconductor Companies"]);
   });
 });
 
