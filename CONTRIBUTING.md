@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js >= 20
+- Node.js >= 22.12
 - [pnpm](https://pnpm.io/)
 
 ## Development
@@ -38,7 +38,7 @@ restore `pnpm-lock.yaml` before committing.
 | `canary.yml`      | Mondays at 14:17 UTC, dispatch                    | **none**                          |
 | `release.yml`     | `v*` tag; dispatch is a dry-run rehearsal         | **none** (npm trusted publishing) |
 
-`ci.yml` runs lint + typecheck, unit tests + build on Node 20 / 22 / 24, the peer matrix (`ai@6` + `@ai-sdk/openai-compatible@2`, `ai@7` + `@3`, and `zod@3.25.76` on `ai@6`), the empty-token live-skip guard, and the Workers bundle check. **It must stay secret-free** — that is what lets every job run on fork PRs.
+`ci.yml` runs lint + typecheck, unit tests + build on Node 22 / 24 / 26, the peer matrix (`ai@6` + `@ai-sdk/openai-compatible@2`, `ai@7` + `@3`, and `zod@3.25.76` on `ai@6`), the empty-token live-skip guard, and the Workers bundle check. **It must stay secret-free** — that is what lets every job run on fork PRs.
 
 `release.yml` follows the shared npm release workflow standard for the four Diffbot TypeScript packages (`docs/conventions/npm-release-workflow.md` in diffbot-dev-docs). Its jobs:
 
