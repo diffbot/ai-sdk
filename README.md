@@ -12,7 +12,7 @@ The tools are the package root. The provider is the
 
 ## Install
 
-Node.js 20 or newer.
+Node.js 22.12 or newer.
 
 ```bash
 pnpm add @diffbot/ai-sdk

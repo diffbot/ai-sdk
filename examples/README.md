@@ -12,7 +12,7 @@ pnpm build
 cp examples/.env.example examples/.env
 ```
 
-Fill in `examples/.env`. The file is gitignored. Node 20+ can load it with `--env-file-if-exists`:
+Fill in `examples/.env`. The file is gitignored. Node 22.12+ can load it with `--env-file-if-exists`:
 
 ```bash
 node --env-file-if-exists=examples/.env examples/company-research/index.ts

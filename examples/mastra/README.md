@@ -7,8 +7,8 @@ web, read the pages it picks, and answer with the URLs it used. The tools go str
 
 ## Requirements
 
-Node.js **22.13 or newer**, as required by Mastra. This differs from the rest of the repo's Node 20
-floor.
+Node.js **22.13 or newer**, as required by Mastra. This differs from the rest of the repo's Node
+22.12+ floor.
 
 ## Environment
 
